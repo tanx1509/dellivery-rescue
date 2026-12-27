@@ -487,7 +487,6 @@ def user_turn(cid, text: str, key_override: str | None=None):
     if any(w in low for w in ["prepaid","pay online","online payment","cod nahi","பணம் முன்","ஆன்லைனில்","நகद नहीं","प्रीपेड","ऑनलाइन"]):
         set_state(cid,"confirm_prepaid",{}); msg=translated(lang,"confirm_prepaid"); add_message(cid,"outbound",msg); return [msg]
     if any(w in low for w in ["not home","not available","tomorrow","later","delivery","deliver","घर पर","घर पे","காலை","डिलीवरी"]):
-        if d and slot: pass
         msg=translated(lang,"ask_slot"); add_message(cid,"outbound",msg); return [msg]
     msg=translated(lang,"generic"); add_message(cid,"outbound",msg); return [msg]
 
@@ -550,9 +549,6 @@ async def poll_worker():
 async def startup():
     asyncio.create_task(reminder_worker())
     asyncio.create_task(poll_worker())
-
-def conversation_context(awb):
-    return None
 
 class StartBody(BaseModel): awb: str; tms_api_key: str
 class MessageBody(BaseModel): text: str
