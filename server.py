@@ -35,6 +35,8 @@ TMS_KEYS: dict[str, str] = {}
 TMS_OVERRIDES: dict[str, Any] = {}
 WRITE_LOCKS: dict[str, threading.Lock] = {}
 WRITE_LOCKS_GUARD = threading.Lock()
+POLL_STATE_LOCK = threading.Lock()
+POLL_STATE = {"status":"idle", "seen":0, "created":0, "started_at":None, "finished_at":None, "error":None}
 
 
 def env_float(name: str, default: float) -> float:
@@ -509,16 +511,44 @@ def send_reminder(cid: str) -> str | None:
     return msg
 
 
-def poll_once(key: str) -> dict[str, int]:
-    events=tms(key).poll_all("open")
-    created=0
-    for event in events:
-        try:
-            _,fresh=create_conversation(event,api_key=key)
-            created += int(fresh)
-        except ValueError:
-            continue
-    return {"seen":len(events),"created":created}
+def poll_once(key: str) -> dict[str, Any]:
+    with POLL_STATE_LOCK:
+        if POLL_STATE["status"] == "running":
+            return {"status":"running", "seen":POLL_STATE["seen"], "created":POLL_STATE["created"]}
+        POLL_STATE.update({"status":"running", "seen":0, "created":0, "started_at":now(), "finished_at":None, "error":None})
+    try:
+        events=tms(key).poll_all("open")
+        created=0
+        for event in events:
+            try:
+                _,fresh=create_conversation(event,api_key=key)
+                created += int(fresh)
+            except ValueError:
+                continue
+        result={"status":"completed", "seen":len(events), "created":created}
+        with POLL_STATE_LOCK: POLL_STATE.update(result, finished_at=now())
+        return result
+    except Exception as exc:
+        with POLL_STATE_LOCK: POLL_STATE.update({"status":"failed", "error":str(exc), "finished_at":now()})
+        raise
+
+
+def poll_snapshot() -> dict:
+    with POLL_STATE_LOCK: return dict(POLL_STATE)
+
+
+def start_background_poll(key: str) -> dict:
+    snapshot=poll_snapshot()
+    if snapshot["status"] == "running": return snapshot
+    threading.Thread(target=_background_poll, args=(key,), daemon=True).start()
+    return {**snapshot, "status":"started"}
+
+
+def _background_poll(key: str):
+    try:
+        poll_once(key)
+    except Exception:
+        return
 
 
 async def reminder_worker():
@@ -621,9 +651,7 @@ def reminder(cid: str):
 def poll(request: Request):
     key=request.headers.get("Authorization","").removeprefix("Bearer ") or DEFAULT_TMS_KEY
     if not key: raise HTTPException(400,"Configure TMS_API_KEY or Authorization bearer key")
-    try: result=poll_once(key)
-    except Exception as e: raise HTTPException(502,str(e))
-    return result
+    return start_background_poll(key)
 
 @app.get("/api/metrics")
 def metrics():

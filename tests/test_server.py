@@ -168,6 +168,19 @@ def test_one_reminder_then_handoff():
     assert count == 2
 
 
+def test_poll_starts_in_background(monkeypatch):
+    gate=threading.Event()
+    def fake_poll(key):
+        gate.wait(1)
+        return {"status":"completed", "seen":2, "created":2}
+    monkeypatch.setattr(server, "poll_once", fake_poll)
+    with server.POLL_STATE_LOCK:
+        server.POLL_STATE.update({"status":"idle", "seen":0, "created":0, "error":None})
+    result=server.start_background_poll("test-key")
+    assert result["status"] == "started"
+    gate.set()
+
+
 def test_exact_evaluator_contract(monkeypatch):
     fake=FakeTMS()
     server.TMS_OVERRIDES["contract-key"] = fake
