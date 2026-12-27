@@ -9,37 +9,48 @@
 </head>
 <body>
 <aside class="rail">
-  <div class="brandmark">d<span>·</span></div>
-  <button class="rail-button active" title="Rescue desk">▤</button>
-  <button class="rail-button" title="Analytics">◫</button>
-  <button class="rail-button" title="Settings">⚙</button>
+  <div class="brandmark" aria-label="Dellivery">d<span>·</span></div>
+  <div class="rail-rule"></div>
+  <button class="rail-button active" title="Rescue desk" aria-label="Rescue desk"><span>↗</span></button>
+  <button class="rail-button" title="Analytics" aria-label="Analytics"><span>◫</span></button>
+  <button class="rail-button" title="Settings" aria-label="Settings"><span>⚙</span></button>
   <div class="rail-bottom"><div class="avatar tiny">RM</div></div>
 </aside>
 <main class="shell">
   <header class="topbar">
-    <div class="crumb"><span class="crumb-logo">d</span><span>Dellivery</span><span class="slash">/</span><strong>Rescue desk</strong><span class="pilot">PILOT</span></div>
-    <div class="top-actions"><span class="live-dot"></span><span class="live-label">SYSTEM LIVE</span><button class="quiet-btn" id="pollBtn">↻ <span>Sync TMS</span></button><button class="avatar">RM</button></div>
+    <div class="crumb"><span class="crumb-logo">d</span><span>Dellivery</span><span class="slash">/</span><strong>Rescue desk</strong><span class="pilot">FIELD PILOT</span></div>
+    <div class="top-actions"><span class="live-dot"></span><span class="live-label">SYSTEM LIVE</span><button class="quiet-btn" id="pollBtn"><span class="sync-icon">↻</span> <span>Sync TMS</span></button><button class="avatar" aria-label="Account menu">RM</button></div>
   </header>
   <section class="intro">
-    <div><p class="eyebrow">LAST-MILE OPERATIONS <i></i> TODAY, <span id="todayLabel"></span></p><h1>Save the shipment.<br><em>Keep the promise.</em></h1><p class="subhead">A calmer way to recover deliveries, one conversation at a time.</p></div>
+    <div class="hero-copy"><p class="eyebrow">LAST-MILE OPERATIONS <i></i> TODAY, <span id="todayLabel"></span></p><h1>Get every parcel<br><em>back on its route.</em></h1><p class="subhead">The quiet command centre for turning missed deliveries into next steps.</p></div>
+    <div class="hero-stage" aria-hidden="true">
+      <svg class="route-art" viewBox="0 0 470 190" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M18 144C88 91 112 156 174 107C236 58 266 100 309 60C346 27 372 49 451 20" stroke="#FF7466" stroke-width="2" stroke-dasharray="5 8"/>
+        <path d="M18 144C88 91 112 156 174 107C236 58 266 100 309 60C346 27 372 49 451 20" stroke="#FF7466" stroke-width="8" opacity=".08"/>
+        <circle cx="18" cy="144" r="6" fill="#17233F"/><circle cx="174" cy="107" r="6" fill="#FF7466"/><circle cx="309" cy="60" r="6" fill="#17233F"/><circle cx="451" cy="20" r="7" fill="#FF7466"/>
+        <path d="M383 54l9-4 8 6-10 3-7 8-5-4 5-9Z" fill="#17233F"/>
+      </svg>
+      <div class="hero-note note-start"><span>01</span><b>missed delivery</b></div>
+      <div class="hero-note note-end"><span>04</span><b>promise kept</b></div>
+    </div>
     <div class="intro-right"><div class="coverage"><span class="coverage-ring">↗</span><div><b id="coverageValue">—</b><small>rescue rate</small></div></div><button id="newChatBtn" class="primary-btn">＋ Start a chat</button></div>
   </section>
   <section class="metric-row" id="metrics">
-    <article class="metric"><div class="metric-label">CUSTOMERS CONTACTED <span class="metric-glyph">↗</span></div><strong id="mContacted">—</strong><small>of <span id="mTotal">0</span> NDR shipments</small><div class="meter"><i id="contactMeter"></i></div></article>
-    <article class="metric"><div class="metric-label">SHIPMENTS RESCUED <span class="metric-glyph green">✦</span></div><strong id="mRescued">—</strong><small>confirmed · <span id="mCost">—</span>/rescue</small><div class="metric-underline"></div></article>
-    <article class="metric"><div class="metric-label">NEEDS A PERSON <span class="metric-glyph amber">◷</span></div><strong id="mHandoff">—</strong><small>waiting for the ops desk</small><div class="metric-underline amber-line"></div></article>
-    <article class="metric"><div class="metric-label">TIME TO RESOLVE <span class="metric-glyph">⌁</span></div><strong id="mTime">—</strong><small>average · this pilot</small><div class="metric-underline blue-line"></div></article>
+    <article class="metric metric-primary"><div class="metric-kicker"><span class="metric-index">01</span><span class="metric-label">CUSTOMERS CONTACTED</span><span class="metric-glyph">↗</span></div><strong id="mContacted">—</strong><small>of <span id="mTotal">0</span> NDR shipments</small><div class="meter"><i id="contactMeter"></i></div></article>
+    <article class="metric"><div class="metric-kicker"><span class="metric-index">02</span><span class="metric-label">SHIPMENTS RESCUED</span><span class="metric-glyph green">✦</span></div><strong id="mRescued">—</strong><small>confirmed · <span id="mCost">—</span>/rescue</small><div class="metric-underline"></div></article>
+    <article class="metric"><div class="metric-kicker"><span class="metric-index">03</span><span class="metric-label">NEEDS A PERSON</span><span class="metric-glyph amber">◷</span></div><strong id="mHandoff">—</strong><small>waiting for the ops desk</small><div class="metric-underline amber-line"></div></article>
+    <article class="metric"><div class="metric-kicker"><span class="metric-index">04</span><span class="metric-label">TIME TO RESOLVE</span><span class="metric-glyph">⌁</span></div><strong id="mTime">—</strong><small>average · this pilot</small><div class="metric-underline blue-line"></div></article>
   </section>
   <section class="workspace">
     <div class="queue-panel">
-      <div class="section-head"><div><div class="title-line"><h2>Recovery queue</h2><span class="count-pill" id="queueCount">0</span></div><p>Every missed delivery deserves a second chance.</p></div><button class="dots">•••</button></div>
+      <div class="section-head"><div><div class="section-kicker">THE WORK IN FRONT OF YOU</div><div class="title-line"><h2>Recovery queue</h2><span class="count-pill" id="queueCount">0</span></div><p>Every missed delivery deserves a second chance.</p></div><button class="dots" aria-label="Queue actions">•••</button></div>
       <div class="queue-controls"><div class="tabs"><button class="tab selected" data-status="all">All</button><button class="tab" data-status="active">In progress</button><button class="tab" data-status="handoff">Needs you</button><button class="tab" data-status="resolved">Resolved</button></div><div class="queue-tools"><label class="search"><span>⌕</span><input id="searchInput" placeholder="Search AWB or brand"></label><label class="page-size"><span>Show</span><select id="pageSize"><option value="10">10</option><option value="20" selected>20</option><option value="50">50</option></select></label></div></div>
       <div class="table-wrap"><table><thead><tr><th>SHIPMENT</th><th>DELIVERY ISSUE</th><th>LANGUAGE</th><th>STATUS</th><th>LAST MESSAGE</th><th></th></tr></thead><tbody id="queueBody"></tbody></table><div class="empty" id="emptyState"><div class="empty-orbit">✦</div><b>No conversations yet</b><span>Sync the TMS or start with a shipment AWB.</span></div></div>
       <div class="table-foot"><span>Showing <b id="shownCount">0</b> of <b id="totalCount">0</b> conversations</span><div class="table-foot-right"><span class="foot-hint"><i></i> Auto-refreshing every 12 seconds</span><div class="pager"><button id="prevPage" aria-label="Previous page">‹</button><span id="pageLabel">Page 1 of 1</span><button id="nextPage" aria-label="Next page">›</button></div></div></div>
     </div>
     <aside class="insight-panel">
-      <div class="insight-head"><div><span class="tiny-eyebrow">PILOT SIGNAL</span><h3>Every conversation<br>moves a parcel.</h3></div><span class="sparkle">✦</span></div>
-      <div class="signal-visual"><div class="signal-ring ring-one"></div><div class="signal-ring ring-two"></div><div class="signal-ring ring-three"></div><div class="signal-core">↗</div><div class="signal-label label-a">CUSTOMER <b>heard</b></div><div class="signal-label label-b">DELIVERY <b>moving</b></div><div class="signal-label label-c">TEAM <b>in control</b></div></div>
+      <div class="insight-head"><div><span class="tiny-eyebrow">PILOT SIGNAL</span><h3>One clear answer<br>changes the route.</h3></div><span class="sparkle">✦</span></div>
+      <div class="signal-visual"><div class="signal-grid"></div><div class="signal-route"></div><div class="signal-ring ring-one"></div><div class="signal-ring ring-two"></div><div class="signal-ring ring-three"></div><div class="signal-core">↗</div><div class="signal-label label-a">CUSTOMER <b>heard</b></div><div class="signal-label label-b">DELIVERY <b>moving</b></div><div class="signal-label label-c">TEAM <b>in control</b></div></div>
       <div class="insight-copy"><b>Small moments, real impact.</b><p>Every clear answer gives a customer a path forward and your team a record they can trust.</p></div>
       <div class="insight-divider"></div><div class="safety-note"><span>✧</span><p><b>Customer-first by design</b><br>One reminder. Clear consent. No promises we can’t keep.</p></div>
     </aside>
