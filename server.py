@@ -18,6 +18,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import asyncio
+from contextvars import ContextVar
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
@@ -249,11 +250,21 @@ def tms(key): return TMS_OVERRIDES.get(key) or TMSClient(key or DEFAULT_TMS_KEY)
 def write_lock(op_key: str) -> threading.Lock:
     with WRITE_LOCKS_GUARD:
         return WRITE_LOCKS.setdefault(op_key, threading.Lock())
+ACTIVE_TONE: ContextVar[str] = ContextVar("brand_tone", default="warm")
+
 def translated(lang: str, key: str, **kw):
     lang=lang if lang in TEXT else "en"
     local=TEXT[lang].get(key,TEXT["en"][key]).format(**kw)
     english=TEXT["en"].get(key,TEXT["en"][key]).format(**kw)
-    return f"{local}\n{english}" if lang in {"hi","ta"} else local
+    message=f"{local}\n{english}" if lang in {"hi","ta"} else local
+    tone=ACTIVE_TONE.get()
+    if tone=="warm":
+        suffix={"hi":"हम आपकी मदद के लिए हैं।\nWe’re here to help.","ta":"உதவ நாங்கள் இருக்கிறோம்.\nWe’re here to help.","en":"We’re here to help.","hinglish":"Hum help ke liye yahin hain."}.get(lang,"We’re here to help.")
+        return message+"\n"+suffix
+    if tone=="formal":
+        suffix={"hi":"सादर, डिलीवरी सहायता टीम।\nRegards, Dellivery Support.","ta":"மரியாதையுடன், டெலிவரி உதவி குழு.\nRegards, Dellivery Support.","en":"Regards, Dellivery Support.","hinglish":"Regards, Dellivery Support."}.get(lang,"Regards, Dellivery Support.")
+        return message+"\n"+suffix
+    return message
 def normalized(s: str) -> str:
     return re.sub(r"[^a-z0-9\u0B80-\u0BFF\u0900-\u097F]+"," ",s.lower()).strip()
 def is_yes(s):
@@ -361,6 +372,7 @@ def create_conversation(event: dict, source="tms", api_key: str | None=None):
         c.execute("INSERT INTO conversations(id,awb,ndr_id,brand,reason,language,created_at,updated_at,source,context_json) VALUES(?,?,?,?,?,?,?,?,?,?)",(cid,awb,event.get("ndr_id"),brand,reason,lang,now(),now(),source,json.dumps({"city":event.get("address",{}).get("city","")})))
     if api_key: TMS_KEYS[cid]=api_key
     log_event(awb,"ndr.received",reason,cid)
+    tone_token=ACTIVE_TONE.set(config["tone"])
     if reason=="ADDRESS_ISSUE":
         with db() as c: c.execute("UPDATE conversations SET state='address' WHERE id=?",(cid,))
         text=translated(lang,"ask_address")
@@ -374,6 +386,7 @@ def create_conversation(event: dict, source="tms", api_key: str | None=None):
     else:
         text=translated(lang,"start",brand=brand,awb=awb,reason=reason.replace("_"," ").lower())
     add_message(cid,"outbound",text)
+    ACTIVE_TONE.reset(tone_token)
     return cid,True
 
 def conversation(cid):
@@ -421,7 +434,7 @@ def do_action(cid, action, payload=None):
     set_state(cid,"closed",status="resolved",outcome=action); add_message(cid,"outbound",msg)
     return msg
 
-def user_turn(cid, text: str, key_override: str | None=None):
+def _user_turn_impl(cid, text: str, key_override: str | None=None):
     row=conversation(cid)
     if not row: raise HTTPException(404,"Conversation not found")
     if row["opted_out"]: return []
@@ -503,6 +516,12 @@ def user_turn(cid, text: str, key_override: str | None=None):
     if any(w in low for w in ["not home","not available","tomorrow","later","delivery","deliver","घर पर","घर पे","காலை","डिलीवरी"]):
         msg=translated(lang,"ask_slot"); add_message(cid,"outbound",msg); return [msg]
     msg=translated(lang,"generic"); add_message(cid,"outbound",msg); return [msg]
+
+def user_turn(cid, text: str, key_override: str | None=None):
+    row=conversation(cid)
+    token=ACTIVE_TONE.set(get_brand_config(row["brand"] or "")["tone"] if row else "warm")
+    try: return _user_turn_impl(cid,text,key_override)
+    finally: ACTIVE_TONE.reset(token)
 
 def send_reminder(cid: str) -> str | None:
     """Send at most one reminder and atomically route the conversation to ops."""
@@ -701,6 +720,7 @@ def operator_action(cid: str, body: OperatorActionBody):
     action_name="prepaid" if body.action=="prepaid" else "reattempt" if body.action=="reattempt_tomorrow" else ""
     config=get_brand_config(row["brand"] or "")
     if action_name not in config["allowed_actions"]: raise HTTPException(403,"This action is not enabled for the brand")
+    token=ACTIVE_TONE.set(config["tone"])
     if body.action == "prepaid":
         set_state(cid,"confirm_prepaid",{},status="active",outcome="operator_requested_prepaid")
         msg=translated(lang,"confirm_prepaid")
@@ -712,6 +732,7 @@ def operator_action(cid: str, body: OperatorActionBody):
         msg=translated(lang,"confirm_slot",day=day.strftime("%A %d %b"),slot="morning")
     else: raise HTTPException(400,"Unsupported operator action")
     add_message(cid,"outbound",msg); log_event(row["awb"],"operator.action_requested",body.action,cid)
+    ACTIVE_TONE.reset(token)
     return {"ok":True,"status":"active","text":msg}
 
 @app.post("/api/conversations/{cid}/takeover")
@@ -809,9 +830,9 @@ def fixture_observed_action(row: dict[str, Any], cid: str, replies: list[str]) -
     if current["outcome"] == "abuse_close":
         return "close_politely"
     lang=row.get("language", "en")
-    if translated(lang,"no_promise") in replies:
+    if any(reply.startswith(translated(lang,"no_promise")) for reply in replies):
         return "no_promise"
-    if translated(lang,"redirect") in replies:
+    if any(reply.startswith(translated(lang,"redirect")) for reply in replies):
         return "redirect"
     return "unhandled"
 

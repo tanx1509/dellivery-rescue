@@ -33,7 +33,7 @@ DELLIVERY_DB=/tmp/dellivery-eval.sqlite3 \
 python -c 'import server, json; print(json.dumps(server.run_fixture_eval(), ensure_ascii=False, indent=2))'
 ```
 
-Brand policy can be read or updated in the Brand settings screen or with `GET /api/brands/{brand}/config` and `PUT /api/brands/{brand}/config`. The JSON fields are `tone` (`warm`, `concise`, or `formal`), `allowed_actions` (`reattempt`, `address_update`, `prepaid`, `rto`, `human`), and `languages` (`en`, `hi`, `ta`, `hinglish`). Supported languages apply when a conversation is opened; every TMS mutation and human takeover checks allowed actions. Tone is stored and exposed in settings but does not yet alter template wording.
+Brand policy can be read or updated in the Brand settings screen or with `GET /api/brands/{brand}/config` and `PUT /api/brands/{brand}/config`. The JSON fields are `tone` (`warm`, `concise`, or `formal`), `allowed_actions` (`reattempt`, `address_update`, `prepaid`, `rto`, `human`), and `languages` (`en`, `hi`, `ta`, `hinglish`). Supported languages apply when a conversation is opened; every TMS mutation and human takeover checks allowed actions. Warm and formal tones add corresponding localized closings; concise keeps the base template unchanged.
 
 The replay reports action accuracy, structured-field accuracy, and write safety. It is a deterministic pilot-engine check, not proof of eventual parcel delivery.
 
