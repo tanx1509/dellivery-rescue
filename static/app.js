@@ -12,6 +12,24 @@ async function api(url, opts = {}) { const response = await fetch(url, { headers
 function prettyReason(s) { return (s || 'Delivery update').toLowerCase().replaceAll('_', ' ').replace(/^./, (x) => x.toUpperCase()); }
 function statusLabel(s) { return ({ active: 'In progress', waiting: 'Waiting', handoff: 'Needs you', resolved: 'Resolved', closed: 'Closed' })[s] || s; }
 function langLabel(s) { return ({ en: 'English', hi: 'हिन्दी', hinglish: 'Hinglish', ta: 'தமிழ்' })[s] || 'English'; }
+const brandDirectory = {
+  boat: { label: 'boAt', domain: 'boat-lifestyle.com', contact: 'https://support.boat-lifestyle.com/' },
+  sugar: { label: 'SUGAR Cosmetics', domain: 'sugarcosmetics.com', contact: 'https://www.sugarcosmetics.com/pages/contact-us' },
+  'the souled store': { label: 'The Souled Store', domain: 'thesouledstore.com', contact: 'https://api.thesouledstore.com/contact-us' },
+  mamaearth: { label: 'Mamaearth', domain: 'mamaearth.in', contact: 'https://mamaearth.in/policies/contact-information' },
+  'lenskart lite': { label: 'Lenskart Lite', domain: 'lenskart.com', contact: 'https://www.lenskart.com/contact-us' },
+  bewakoof: { label: 'Bewakoof', domain: 'bewakoof.com', contact: 'https://www.bewakoof.com/contact-us' },
+  snitch: { label: 'Snitch', domain: 'snitch.co.in', contact: 'https://www.snitch.co.in/pages/contact-us' },
+  plum: { label: 'Plum', domain: 'plumgoodness.com', contact: 'https://plumgoodness.com/pages/contact-us' },
+  wakefit: { label: 'Wakefit', domain: 'wakefit.co', contact: 'https://www.wakefit.co/contact-us' },
+  'bombay shaving co': { label: 'Bombay Shaving Company', domain: 'bombayshavingcompany.com', contact: 'https://www.bombayshavingcompany.com/pages/contact-us' },
+};
+function brandInfo(name) {
+  const label = String(name || 'Dellivery brand');
+  const key = label.toLowerCase().trim();
+  const match = brandDirectory[key] || { label, domain: '', contact: '' };
+  return { ...match, initials: label.split(/\s+/).map((part) => part[0]).join('').slice(0, 2).toUpperCase(), logo: match.domain ? `https://www.google.com/s2/favicons?domain=${match.domain}&sz=128` : '' };
+}
 
 async function load() {
   try {
@@ -57,7 +75,10 @@ async function refreshDrawer() {
   if (!selectedId) return;
   const x = await api(`/api/conversations/${selectedId}`);
   const c = x.conversation;
-  $('#drawerContent').innerHTML = `<div class="drawer-top"><div><div class="drawer-awb">${safe(c.awb)}</div><div class="drawer-title">${safe(c.brand || 'Delivery conversation')}</div></div><button id="drawerClose" aria-label="Close conversation">×</button></div><div class="drawer-body"><div class="drawer-meta">${safe(prettyReason(c.reason))} · ${safe(langLabel(c.language))} · <span class="status-chip ${safe(c.status)}">${safe(statusLabel(c.status))}</span></div><div class="chat-card"><div class="chat-head"><div class="chat-icon">✦</div><div><b>Customer conversation</b><small>WhatsApp-style web chat · ${safe(langLabel(c.language))}</small></div></div><div class="chat-messages">${x.messages.map((m) => `<div class="bubble ${safe(m.direction)}">${safe(m.text)}</div>`).join('')}</div><form class="chat-form" id="chatForm"><input id="chatInput" placeholder="Reply as the customer…" autocomplete="off" ${c.opted_out ? 'disabled' : ''}><button ${c.opted_out ? 'disabled' : ''}>Send</button></form><div class="action-row"><button class="outline-btn quick" data-text="Yes, tomorrow morning works">Tomorrow morning</button><button class="outline-btn quick" data-text="Please switch to prepaid">Switch to prepaid</button><button class="outline-btn quick" data-text="I need a person">Human takeover</button><a class="outline-btn" href="/chat/${safe(c.id)}" target="_blank" rel="noopener">↗ Open customer view</a></div></div><div class="action-row"><button class="outline-btn" id="takeoverBtn">↗ Take over conversation</button>${c.status === 'active' && !c.reminder_sent ? '<button class="outline-btn" id="reminderBtn">◷ Send one reminder</button>' : ''}</div><div class="timeline"><h4>Shipment timeline</h4>${x.timeline.length ? x.timeline.map((t) => `<div class="time-item"><i></i><div>${safe(t.detail)}<time>${new Date(t.created_at).toLocaleString()}</time></div></div>`).join('') : '<div class="time-item"><i></i><div>Conversation created<time>Just now</time></div></div>'}</div></div>`;
+  const brand = brandInfo(c.brand);
+  const brandLogo = brand.contact ? `<a class="brand-logo-link" href="${brand.contact}" target="_blank" rel="noopener noreferrer" title="Open ${safe(brand.label)} contact page"><span class="brand-logo"><img src="${brand.logo}" alt="${safe(brand.label)} logo"><b>${safe(brand.initials)}</b></span></a>` : `<span class="brand-logo"><b>${safe(brand.initials)}</b></span>`;
+  const brandContact = brand.contact ? `<a class="brand-contact-link" href="${brand.contact}" target="_blank" rel="noopener noreferrer">Contact & support ↗</a>` : '<span class="brand-contact-link muted">Brand contact unavailable</span>';
+  $('#drawerContent').innerHTML = `<div class="drawer-top"><div class="drawer-brand-head">${brandLogo}<div><div class="drawer-awb">${safe(c.awb)}</div><div class="drawer-title">${safe(brand.label)}</div>${brandContact}</div></div><button id="drawerClose" aria-label="Close conversation">×</button></div><div class="drawer-body"><div class="drawer-meta">${safe(prettyReason(c.reason))} · ${safe(langLabel(c.language))} · <span class="status-chip ${safe(c.status)}">${safe(statusLabel(c.status))}</span></div><div class="chat-card"><div class="chat-head"><div class="chat-icon">✦</div><div><b>Customer conversation</b><small>WhatsApp-style web chat · ${safe(langLabel(c.language))}</small></div></div><div class="chat-messages">${x.messages.map((m) => `<div class="bubble ${safe(m.direction)}">${safe(m.text)}</div>`).join('')}</div><form class="chat-form" id="chatForm"><input id="chatInput" placeholder="Reply as the customer…" autocomplete="off" ${c.opted_out ? 'disabled' : ''}><button ${c.opted_out ? 'disabled' : ''}>Send</button></form><div class="action-row"><button class="outline-btn quick" data-text="Yes, tomorrow morning works">Tomorrow morning</button><button class="outline-btn quick" data-text="Please switch to prepaid">Switch to prepaid</button><button class="outline-btn quick" data-text="I need a person">Human takeover</button><a class="outline-btn" href="/chat/${safe(c.id)}" target="_blank" rel="noopener">↗ Open customer view</a></div></div><div class="action-row"><button class="outline-btn" id="takeoverBtn">↗ Take over conversation</button>${c.status === 'active' && !c.reminder_sent ? '<button class="outline-btn" id="reminderBtn">◷ Send one reminder</button>' : ''}</div><div class="timeline"><h4>Shipment timeline</h4>${x.timeline.length ? x.timeline.map((t) => `<div class="time-item"><i></i><div>${safe(t.detail)}<time>${new Date(t.created_at).toLocaleString()}</time></div></div>`).join('') : '<div class="time-item"><i></i><div>Conversation created<time>Just now</time></div></div>'}</div></div>`;
 
   $('#drawerClose').onclick = closeDrawer;
   $('#chatForm').onsubmit = async (event) => {
