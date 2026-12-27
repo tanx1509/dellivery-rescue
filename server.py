@@ -613,13 +613,19 @@ def eval_message(cid: str, body: MessageBody):
     return {"messages":[{"text":x} for x in replies]}
 
 @app.get("/api/conversations")
-def list_conversations(status: str="all", q: str=""):
-    sql="SELECT c.*, (SELECT text FROM messages m WHERE m.conversation_id=c.id ORDER BY m.id DESC LIMIT 1) last_text FROM conversations c WHERE 1=1"; params=[]
-    if status!="all": sql+=" AND c.status=?"; params.append(status)
-    if q: sql+=" AND (c.awb LIKE ? OR c.brand LIKE ? OR c.reason LIKE ?)"; params += [f"%{q}%"]*3
-    sql+=" ORDER BY c.updated_at DESC LIMIT 300"
-    with db() as c: rows=c.execute(sql,params).fetchall()
-    return {"items":[dict(r) for r in rows]}
+def list_conversations(status: str="all", q: str="", page: int=1, per_page: int=20):
+    if per_page not in {10,20,50}: per_page=20
+    page=max(1,page)
+    where=" WHERE 1=1"; params=[]
+    if status!="all": where+=" AND c.status=?"; params.append(status)
+    if q: where+=" AND (c.awb LIKE ? OR c.brand LIKE ? OR c.reason LIKE ?)"; params += [f"%{q}%"]*3
+    with db() as c:
+        total=c.execute(f"SELECT COUNT(*) n FROM conversations c{where}",params).fetchone()["n"]
+        pages=max(1,(total+per_page-1)//per_page)
+        page=min(page,pages)
+        sql=f"SELECT c.*, (SELECT text FROM messages m WHERE m.conversation_id=c.id ORDER BY m.id DESC LIMIT 1) last_text FROM conversations c{where} ORDER BY c.updated_at DESC LIMIT ? OFFSET ?"
+        rows=c.execute(sql,params+[per_page,(page-1)*per_page]).fetchall()
+    return {"items":[dict(r) for r in rows],"page":page,"per_page":per_page,"total":total,"pages":pages}
 
 @app.get("/api/conversations/{cid}")
 def get_conversation(cid: str):
