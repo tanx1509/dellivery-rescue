@@ -69,13 +69,13 @@ Defaults are ₹0.35/message and ₹0.10/conversation. Override them with enviro
 
 ## Data and deployment notes
 
-The 2,000 NDR records contain customer PII and must not be placed in a public repository. The app only needs the TMS sandbox for normal operation. Keep SQLite on a persistent volume (`DELLIVERY_DB`), use a secret manager for `TMS_API_KEY`, and place the service behind HTTPS before real customer use. Set `ENABLE_EVAL_HOOKS=true` for the challenge deployment. With `TMS_API_KEY` configured, the optional authoritative poller runs every `POLL_INTERVAL_SECONDS` (300 by default); set `AUTO_POLL_ENABLED=false` to disable it. Run a single worker for this pilot because the limiter and evaluator-key association are process-local. For production, move those to a shared rate limiter/secret store, add authenticated operator accounts, and use a durable database. A Dockerfile is included for container deployment.
+The 2,000 NDR records contain customer PII and must not be placed in a public repository. The deployed Render Blueprint uses the Free plan and SQLite at `/tmp/dellivery.sqlite3`; this filesystem is ephemeral, so local conversation state can disappear on sleep, restart, or redeploy. For real customer use, use a durable database and authenticated operator accounts. Keep `TMS_API_KEY` in Render's secret environment settings. `ENABLE_EVAL_HOOKS=true` is set for the challenge deployment. With `TMS_API_KEY` configured, the optional poller runs every `POLL_INTERVAL_SECONDS` (300 by default); set `AUTO_POLL_ENABLED=false` to disable it. Run a single worker for this pilot because the limiter and evaluator-key association are process-local. A Dockerfile is included for container deployment.
 
 `docs/discovery.md` records the pilot scope and metrics. The fixture endpoint reports action/language coverage when the local `upload/sample_conversations.jsonl` exists.
 
 ## Feature status and AI usage
 
 - Source implemented: TMS polling and writebacks, deterministic multilingual chat, safety controls, operator console, brand-policy API/UI, and fixture replay.
-- Not live-verified: public deployment, uptime, and end-to-end evaluator access.
+- Live deployment: [https://dellivery-rescue-q5mv.onrender.com](https://dellivery-rescue-q5mv.onrender.com). The homepage and `/api/health` returned HTTP 200 in an unauthenticated check. This confirms the service responds; it does not verify every live TMS write or the evaluator's full test suite.
 - AI usage: Codex was used to inspect and edit the project. The runtime agent uses a deterministic state machine and templates; no hosted LLM is called and no AI API key is required. Customer content is not sent to an AI provider.
-- Test login: none; this pilot console has no authentication. Do not expose it publicly with real customer data until operator authentication is added.
+- Test login: none required; this pilot console has no authentication. Do not use it with real customer data until operator authentication is added.
