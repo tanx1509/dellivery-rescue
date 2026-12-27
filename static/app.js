@@ -11,7 +11,7 @@ const safe = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', 
 function showToast(text) { const el = $('#toast'); el.textContent = text; el.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 2400); }
 async function api(url, opts = {}) { const response = await fetch(url, { headers: { 'Content-Type': 'application/json', ...(opts.headers || {}) }, ...opts }); const payload = await response.json().catch(() => ({})); if (!response.ok) throw new Error(payload.detail || 'Request failed'); return payload; }
 function prettyReason(s) { return (s || 'Delivery update').toLowerCase().replaceAll('_', ' ').replace(/^./, (x) => x.toUpperCase()); }
-function statusLabel(s) { return ({ active: 'In progress', waiting: 'Waiting', handoff: 'Assigned to you', resolved: 'Resolved', closed: 'Closed' })[s] || s; }
+function statusLabel(s) { return ({ active: 'In progress', waiting: 'Waiting', handoff: 'Needs human', resolved: 'Resolved', closed: 'Closed' })[s] || s; }
 function langLabel(s) { return ({ en: 'English', hi: 'हिन्दी', hinglish: 'Hinglish', ta: 'தமிழ்' })[s] || 'English'; }
 function quickReplies(lang) {
   return ({
@@ -57,7 +57,7 @@ async function load() {
 
 async function loadBrands() {
   const data = await api('/api/brands');
-  $('#brandFilter').innerHTML = '<option value="">All companies</option>' + data.items.map((item) => `<option value="${safe(item.brand)}">${safe(item.brand)} · ${item.count}</option>`).join('');
+  $('#brandFilter').innerHTML = '<option value="">All companies</option>' + data.items.map((item) => `<option value="${safe(item.brand)}">${safe(item.brand)}</option>`).join('');
   $('#brandFilter').value = selectedBrand;
 }
 
@@ -98,7 +98,7 @@ async function refreshDrawer() {
   const brandContact = brand.contact ? `<a class="brand-contact-link" href="${brand.contact}" target="_blank" rel="noopener noreferrer">Contact & support ↗</a>` : '<span class="brand-contact-link muted">Brand contact unavailable</span>';
   const disabled = automationPaused ? 'disabled aria-disabled="true"' : '';
   const ownerAction = c.status === 'handoff' ? '<button class="outline-btn assigned" id="takeoverBtn" disabled>✓ Conversation assigned to you</button>' : c.status === 'resolved' || c.status === 'closed' ? '<button class="outline-btn assigned" id="takeoverBtn" disabled>Conversation closed</button>' : '<button class="outline-btn" id="takeoverBtn">↗ Take over conversation</button>';
-  const automationNote = automationPaused ? '<div class="automation-note">Automation is paused for this case. The ops desk owns the next reply.</div>' : '';
+  const automationNote = automationPaused ? '<div class="automation-note">Automation is paused. This case is assigned to you; reply to the customer from the chat above.</div>' : '';
   $('#drawerContent').innerHTML = `<div class="drawer-top"><div class="drawer-brand-head">${brandLogo}<div><div class="drawer-awb">${safe(c.awb)}</div><div class="drawer-title">${safe(brand.label)}</div>${brandContact}</div></div><button id="drawerClose" aria-label="Close conversation">×</button></div><div class="drawer-body"><div class="drawer-meta">${safe(prettyReason(c.reason))} · ${safe(langLabel(c.language))} · <span class="status-chip ${safe(c.status)}">${safe(statusLabel(c.status))}</span></div><div class="chat-card"><div class="chat-head"><div class="chat-icon">✦</div><div><b>Customer conversation</b><small>WhatsApp-style web chat · ${safe(langLabel(c.language))}</small></div></div><div class="chat-messages">${x.messages.map((m) => `<div class="bubble ${safe(m.direction)}">${safe(m.text)}</div>`).join('')}</div><form class="chat-form" id="chatForm"><input id="chatInput" placeholder="${safe(quick.replyPlaceholder)}" autocomplete="off" ${c.opted_out || automationPaused ? 'disabled' : ''}><button ${c.opted_out || automationPaused ? 'disabled' : ''}>${safe(quick.send)}</button></form><div class="action-row"><button class="outline-btn quick" data-text="${safe(quick.tomorrowText)}" ${disabled}>${safe(quick.tomorrowLabel)}</button><button class="outline-btn quick" data-text="${safe(quick.prepaidText)}" ${disabled}>${safe(quick.prepaidLabel)}</button><button class="outline-btn quick" data-text="${safe(quick.humanText)}" ${disabled}>${safe(quick.humanLabel)}</button><a class="outline-btn" href="/chat/${safe(c.id)}" target="_blank" rel="noopener">↗ Open customer view</a></div></div><div class="action-row">${ownerAction}${c.status === 'active' && !c.reminder_sent ? '<button class="outline-btn" id="reminderBtn">◷ Send one reminder</button>' : ''}</div>${automationNote}<div class="timeline"><h4>Shipment timeline</h4>${x.timeline.length ? x.timeline.map((t) => `<div class="time-item"><i></i><div>${safe(t.detail)}<time>${new Date(t.created_at).toLocaleString()}</time></div></div>`).join('') : '<div class="time-item"><i></i><div>Conversation created<time>Just now</time></div></div>'}</div></div>`;
 
   $('#drawerClose').onclick = closeDrawer;
