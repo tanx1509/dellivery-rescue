@@ -31,6 +31,8 @@ To replay the supplied 300-case pack through the real `create_conversation → u
 SAMPLE_CONVERSATIONS_PATH=/path/to/sample_conversations.jsonl \
 DELLIVERY_DB=/tmp/dellivery-eval.sqlite3 \
 python -c 'import server, json; print(json.dumps(server.run_fixture_eval(), ensure_ascii=False, indent=2))'
+
+Brand policy can be read or updated with `GET /api/brands/{brand}/config` and `PUT /api/brands/{brand}/config`. The JSON fields are `tone` (`warm`, `concise`, or `formal`), `allowed_actions` (`reattempt`, `address_update`, `prepaid`, `rto`, `human`), and `languages` (`en`, `hi`, `ta`, `hinglish`). Brand language settings apply when a conversation is opened; operator reattempt/prepaid actions are checked against allowed actions.
 ```
 
 The replay reports action accuracy, structured-field accuracy, and write safety. It is a deterministic pilot-engine check, not proof of eventual parcel delivery.

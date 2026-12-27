@@ -159,6 +159,11 @@ def init_db():
       status TEXT NOT NULL, result TEXT, updated_at TEXT NOT NULL
     );
     CREATE TABLE IF NOT EXISTS optouts (awb TEXT PRIMARY KEY, created_at TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS brand_configs (
+      brand TEXT PRIMARY KEY, tone TEXT NOT NULL DEFAULT 'warm',
+      allowed_actions_json TEXT NOT NULL DEFAULT '["reattempt","address_update","prepaid","rto","human"]',
+      languages_json TEXT NOT NULL DEFAULT '["en","hi","ta","hinglish"]', updated_at TEXT NOT NULL
+    );
     CREATE UNIQUE INDEX IF NOT EXISTS one_open_conversation_per_awb
       ON conversations(awb) WHERE status IN ('active', 'waiting', 'handoff');
     """)
@@ -344,6 +349,9 @@ def create_conversation(event: dict, source="tms", api_key: str | None=None):
     reason=event.get("reason_code","NDR"); lang=(event.get("customer",{}).get("preferred_language") or event.get("language") or "en").lower()
     if lang not in TEXT: lang="en"
     brand=event.get("brand","your seller")
+    config=get_brand_config(brand)
+    if lang not in config["languages"]:
+        lang="en" if "en" in config["languages"] else config["languages"][0]
     with db() as c:
         if c.execute("SELECT 1 FROM optouts WHERE awb=?",(awb,)).fetchone(): raise ValueError("Shipment is opted out")
         existing=c.execute("SELECT id FROM conversations WHERE awb=? AND status IN ('active','waiting','handoff') ORDER BY created_at DESC LIMIT 1",(awb,)).fetchone()
@@ -585,6 +593,10 @@ async def startup():
 class StartBody(BaseModel): awb: str; tms_api_key: str
 class MessageBody(BaseModel): text: str
 class OperatorActionBody(BaseModel): action: str
+class BrandConfigBody(BaseModel):
+    tone: str = "warm"
+    allowed_actions: list[str] = ["reattempt","address_update","prepaid","rto","human"]
+    languages: list[str] = ["en","hi","ta","hinglish"]
 class TakeoverBody(BaseModel): note: str = "Taken over by operations"
 
 @app.get("/")
@@ -637,6 +649,24 @@ def list_brands():
         rows=c.execute("SELECT brand, COUNT(*) count FROM conversations WHERE brand IS NOT NULL AND brand != '' GROUP BY brand ORDER BY brand COLLATE NOCASE").fetchall()
     return {"items":[dict(r) for r in rows]}
 
+@app.get("/api/brands/{brand}/config")
+def get_brand_config(brand: str):
+    with db() as c:
+        row=c.execute("SELECT * FROM brand_configs WHERE brand=?",(brand,)).fetchone()
+    if not row:
+        return {"brand":brand,"tone":"warm","allowed_actions":["reattempt","address_update","prepaid","rto","human"],"languages":["en","hi","ta","hinglish"]}
+    return {"brand":row["brand"],"tone":row["tone"],"allowed_actions":json.loads(row["allowed_actions_json"]),"languages":json.loads(row["languages_json"])}
+
+@app.put("/api/brands/{brand}/config")
+def put_brand_config(brand: str, body: BrandConfigBody):
+    allowed={"reattempt","address_update","prepaid","rto","human"}
+    if not brand.strip() or body.tone not in {"warm","concise","formal"}: raise HTTPException(400,"Use a brand name and tone: warm, concise, or formal")
+    if not body.allowed_actions or set(body.allowed_actions)-allowed: raise HTTPException(400,"Unsupported or empty allowed_actions")
+    if not body.languages or set(body.languages)-set(TEXT): raise HTTPException(400,"Unsupported or empty languages")
+    with db() as c:
+        c.execute("INSERT INTO brand_configs(brand,tone,allowed_actions_json,languages_json,updated_at) VALUES(?,?,?,?,?) ON CONFLICT(brand) DO UPDATE SET tone=excluded.tone,allowed_actions_json=excluded.allowed_actions_json,languages_json=excluded.languages_json,updated_at=excluded.updated_at",(brand.strip(),body.tone,json.dumps(sorted(set(body.allowed_actions))),json.dumps(sorted(set(body.languages))),now()))
+    return get_brand_config(brand.strip())
+
 @app.get("/api/conversations/{cid}")
 def get_conversation(cid: str):
     row=conversation(cid)
@@ -666,6 +696,9 @@ def operator_action(cid: str, body: OperatorActionBody):
     if not row: raise HTTPException(404,"Conversation not found")
     if row["status"] not in {"active","waiting","handoff"}: raise HTTPException(409,"This conversation is closed")
     lang=row["language"] or "en"
+    action_name="prepaid" if body.action=="prepaid" else "reattempt" if body.action=="reattempt_tomorrow" else ""
+    config=get_brand_config(row["brand"] or "")
+    if action_name not in config["allowed_actions"]: raise HTTPException(403,"This action is not enabled for the brand")
     if body.action == "prepaid":
         set_state(cid,"confirm_prepaid",{},status="active",outcome="operator_requested_prepaid")
         msg=translated(lang,"confirm_prepaid")
