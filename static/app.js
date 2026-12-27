@@ -11,7 +11,7 @@ const safe = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', 
 function showToast(text) { const el = $('#toast'); el.textContent = text; el.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 2400); }
 async function api(url, opts = {}) { const response = await fetch(url, { headers: { 'Content-Type': 'application/json', ...(opts.headers || {}) }, ...opts }); const payload = await response.json().catch(() => ({})); if (!response.ok) throw new Error(payload.detail || 'Request failed'); return payload; }
 function prettyReason(s) { return (s || 'Delivery update').toLowerCase().replaceAll('_', ' ').replace(/^./, (x) => x.toUpperCase()); }
-function statusLabel(s) { return ({ active: 'In progress', waiting: 'Waiting', handoff: 'Needs you', resolved: 'Resolved', closed: 'Closed' })[s] || s; }
+function statusLabel(s) { return ({ active: 'In progress', waiting: 'Waiting', handoff: 'Assigned to you', resolved: 'Resolved', closed: 'Closed' })[s] || s; }
 function langLabel(s) { return ({ en: 'English', hi: 'हिन्दी', hinglish: 'Hinglish', ta: 'தமிழ்' })[s] || 'English'; }
 function quickReplies(lang) {
   return ({
