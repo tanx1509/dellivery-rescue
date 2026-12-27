@@ -1,0 +1,22 @@
+services:
+  - type: web
+    name: dellivery-rescue
+    runtime: docker
+    plan: starter
+    healthCheckPath: /api/health
+    numInstances: 1
+    disk:
+      name: dellivery-data
+      mountPath: /data
+      sizeGB: 1
+    envVars:
+      - key: TMS_API_KEY
+        sync: false
+      - key: DELLIVERY_DB
+        value: /data/dellivery.sqlite3
+      - key: ENABLE_EVAL_HOOKS
+        value: "true"
+      - key: AUTO_POLL_ENABLED
+        value: "true"
+      - key: POLL_INTERVAL_SECONDS
+        value: "300"
