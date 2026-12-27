@@ -1,22 +1,98 @@
-const $=s=>document.querySelector(s);let activeStatus='all',selectedId=null,toastTimer,activePage=1,pageSize=20,totalPages=1;
-const safe=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function showToast(t){const e=$('#toast');e.textContent=t;e.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>e.classList.remove('show'),2400)}
-async function api(url,opts={}){const r=await fetch(url,{headers:{'Content-Type':'application/json',...(opts.headers||{})},...opts});const x=await r.json().catch(()=>({}));if(!r.ok)throw new Error(x.detail||'Request failed');return x}
-function prettyReason(s){return (s||'Delivery update').toLowerCase().replaceAll('_',' ').replace(/^./,x=>x.toUpperCase())}
-function statusLabel(s){return ({active:'In progress',waiting:'Waiting',handoff:'Needs you',resolved:'Resolved',closed:'Closed'})[s]||s}
-function langLabel(s){return ({en:'English',hi:'हिन्दी',hinglish:'Hinglish',ta:'தமிழ்'})[s]||'English'}
-async function load(){try{const [data,m]=await Promise.all([api(`/api/conversations?status=${activeStatus}&q=${encodeURIComponent($('#searchInput').value)}&page=${activePage}&per_page=${pageSize}`),api('/api/metrics')]);activePage=data.page;totalPages=data.pages;draw(data);metrics(m);updatePager()}catch(e){showToast(e.message)}}
-function metrics(m){$('#mContacted').textContent=m.contacted;$('#mTotal').textContent=m.total;$('#mRescued').textContent=m.rescued;$('#mCost').textContent=m.cost_per_rescue_inr==null?'—':`₹${m.cost_per_rescue_inr}`;$('#mHandoff').textContent=m.handoff;$('#mTime').textContent=m.median_minutes<60?`${Math.round(m.median_minutes)}m`:`${(m.median_minutes/60).toFixed(1)}h`;$('#coverageValue').textContent=`${m.rescue_rate}%`;$('#contactMeter').style.width=`${Math.min(100,m.total?m.contacted/m.total*100:0)}%`}
-function draw(data){const rows=data.items;$('#queueCount').textContent=data.total;$('#shownCount').textContent=rows.length;$('#totalCount').textContent=data.total;const body=$('#queueBody');body.innerHTML=rows.map(x=>`<tr data-id="${safe(x.id)}"><td><div class="shipment-id">${safe(x.awb)}</div><div class="brand-name">${safe(x.brand||'—')}</div></td><td><span class="reason-cell">${safe(prettyReason(x.reason))}</span></td><td><span class="lang-chip">${safe(langLabel(x.language))}</span></td><td><span class="status-chip ${safe(x.status)}">${safe(statusLabel(x.status))}</span></td><td><div class="last-message">${safe(x.last_text||'Conversation opened')}</div></td><td><span class="open-arrow">›</span></td></tr>`).join('');$('#emptyState').classList.toggle('hidden',rows.length>0);body.querySelectorAll('tr').forEach(tr=>tr.onclick=()=>openDrawer(tr.dataset.id))}
-function updatePager(){$('#pageLabel').textContent=`Page ${activePage} of ${totalPages}`;$('#prevPage').disabled=activePage<=1;$('#nextPage').disabled=activePage>=totalPages}
-async function openDrawer(id){selectedId=id;$('#drawer').classList.remove('hidden');await refreshDrawer()}
-async function refreshDrawer(){if(!selectedId)return;const x=await api(`/api/conversations/${selectedId}`),c=x.conversation;$('#drawerContent').innerHTML=`<div class="drawer-top"><div><div class="drawer-awb">${safe(c.awb)}</div><div class="drawer-title">${safe(c.brand||'Delivery conversation')}</div></div><button id="drawerClose">×</button></div><div class="drawer-body"><div class="drawer-meta">${safe(prettyReason(c.reason))} · ${safe(langLabel(c.language))} · <span class="status-chip ${safe(c.status)}">${safe(statusLabel(c.status))}</span></div><div class="chat-card"><div class="chat-head"><div class="chat-icon">✦</div><div><b>Customer conversation</b><small>WhatsApp-style web chat · ${safe(langLabel(c.language))}</small></div></div><div class="chat-messages">${x.messages.map(m=>`<div class="bubble ${safe(m.direction)}">${safe(m.text)}</div>`).join('')}</div><form class="chat-form" id="chatForm"><input id="chatInput" placeholder="Reply as the customer…" autocomplete="off" ${c.opted_out?'disabled':''}><button ${c.opted_out?'disabled':''}>Send</button></form><div class="action-row"><button class="outline-btn quick" data-text="Yes, tomorrow morning works">Tomorrow morning</button><button class="outline-btn quick" data-text="Please switch to prepaid">Switch to prepaid</button><button class="outline-btn quick" data-text="I need a person">Human takeover</button><a class="outline-btn" href="/chat/${safe(c.id)}" target="_blank" rel="noopener">↗ Open customer view</a></div></div><div class="action-row"><button class="outline-btn" id="takeoverBtn">↗ Take over conversation</button>${c.status==='active'&&!c.reminder_sent?'<button class="outline-btn" id="reminderBtn">◷ Send one reminder</button>':''}</div><div class="timeline"><h4>Shipment timeline</h4>${x.timeline.length?x.timeline.map(t=>`<div class="time-item"><i></i><div>${safe(t.detail)}<time>${new Date(t.created_at).toLocaleString()}</time></div></div>`).join(''):'<div class="time-item"><i></i><div>Conversation created<time>Just now</time></div></div>'}</div></div>`;
-$('#drawerClose').onclick=closeDrawer;$('#chatForm').onsubmit=async e=>{e.preventDefault();let text=$('#chatInput').value.trim();if(!text)return;try{await api(`/api/conversations/${id}/messages`,{method:'POST',body:JSON.stringify({text})});await refreshDrawer();await load()}catch(err){showToast(err.message)}};
-document.querySelectorAll('.quick').forEach(b=>b.onclick=async()=>{try{await api(`/api/conversations/${id}/messages`,{method:'POST',body:JSON.stringify({text:b.dataset.text})});await refreshDrawer();await load()}catch(e){showToast(e.message)}});
-$('#takeoverBtn').onclick=async()=>{try{await api(`/api/conversations/${id}/takeover`,{method:'POST',body:JSON.stringify({note:'Ops desk took over from console'})});showToast('Conversation assigned to you');await refreshDrawer();await load()}catch(e){showToast(e.message)}};
-const rb=$('#reminderBtn');if(rb)rb.onclick=async()=>{try{const r=await api(`/api/conversations/${id}/reminder`,{method:'POST'});showToast(r.sent?'Reminder sent; conversation moved to ops':'Reminder already sent or unavailable');await refreshDrawer();await load()}catch(e){showToast(e.message)}}}
-function closeDrawer(){$('#drawer').classList.add('hidden');selectedId=null}
-$('#drawerShade').onclick=closeDrawer;$('#closeModal').onclick=()=>$('#modal').classList.add('hidden');$('#newChatBtn').onclick=()=>{$('#modal').classList.remove('hidden');$('#awbInput').focus()};$('#startBtn').onclick=async()=>{const awb=$('#awbInput').value.trim(),key=$('#keyInput').value.trim();$('#modalError').textContent='';if(!awb||!key){$('#modalError').textContent='Enter both the AWB and sandbox key.';return}try{const r=await api('/api/eval/conversations',{method:'POST',body:JSON.stringify({awb,tms_api_key:key})});$('#modal').classList.add('hidden');await load();await openDrawer(r.conversation_id);showToast('Customer conversation opened')}catch(e){$('#modalError').textContent=e.message}};
-$('#pollBtn').onclick=async()=>{try{const key=$('#keyInput').value.trim();const r=await api('/api/poll',{method:'POST',headers:key?{Authorization:`Bearer ${key}`}:{},body:'{}'});showToast(r.status==='started'?'TMS sync started · queue will update shortly':r.status==='running'?'TMS sync already running':'Sync complete · '+r.created+' new conversations');load()}catch(e){showToast(e.message)}};
-document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tab').forEach(t=>t.classList.remove('selected'));b.classList.add('selected');activeStatus=b.dataset.status;activePage=1;load()});let searchTimer;$('#searchInput').oninput=()=>{clearTimeout(searchTimer);searchTimer=setTimeout(()=>{activePage=1;load()},220)};$('#pageSize').onchange=()=>{pageSize=Number($('#pageSize').value);activePage=1;load()};$('#prevPage').onclick=()=>{if(activePage>1){activePage-=1;load()}};$('#nextPage').onclick=()=>{if(activePage<totalPages){activePage+=1;load()}};
-$('#todayLabel').textContent=new Intl.DateTimeFormat('en-IN',{weekday:'long',day:'numeric',month:'short',timeZone:'Asia/Kolkata'}).format(new Date()).toUpperCase();load();setInterval(load,12000);
+const $ = (s) => document.querySelector(s);
+let activeStatus = 'all';
+let selectedId = null;
+let toastTimer;
+let activePage = 1;
+let pageSize = 20;
+let totalPages = 1;
+
+const safe = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function showToast(text) { const el = $('#toast'); el.textContent = text; el.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 2400); }
+async function api(url, opts = {}) { const response = await fetch(url, { headers: { 'Content-Type': 'application/json', ...(opts.headers || {}) }, ...opts }); const payload = await response.json().catch(() => ({})); if (!response.ok) throw new Error(payload.detail || 'Request failed'); return payload; }
+function prettyReason(s) { return (s || 'Delivery update').toLowerCase().replaceAll('_', ' ').replace(/^./, (x) => x.toUpperCase()); }
+function statusLabel(s) { return ({ active: 'In progress', waiting: 'Waiting', handoff: 'Needs you', resolved: 'Resolved', closed: 'Closed' })[s] || s; }
+function langLabel(s) { return ({ en: 'English', hi: 'हिन्दी', hinglish: 'Hinglish', ta: 'தமிழ்' })[s] || 'English'; }
+
+async function load() {
+  try {
+    const [data, summary] = await Promise.all([
+      api(`/api/conversations?status=${activeStatus}&q=${encodeURIComponent($('#searchInput').value)}&page=${activePage}&per_page=${pageSize}`),
+      api('/api/metrics'),
+    ]);
+    activePage = data.page;
+    totalPages = data.pages;
+    draw(data);
+    metrics(summary);
+    updatePager();
+  } catch (error) { showToast(error.message); }
+}
+
+function metrics(m) {
+  $('#mContacted').textContent = m.contacted;
+  $('#mTotal').textContent = m.total;
+  $('#mRescued').textContent = m.rescued;
+  $('#mCost').textContent = m.cost_per_rescue_inr == null ? '—' : `₹${m.cost_per_rescue_inr}`;
+  $('#mHandoff').textContent = m.handoff;
+  $('#mTime').textContent = m.median_minutes < 60 ? `${Math.round(m.median_minutes)}m` : `${(m.median_minutes / 60).toFixed(1)}h`;
+  $('#coverageValue').textContent = `${m.rescue_rate}%`;
+  $('#contactMeter').style.width = `${Math.min(100, m.total ? (m.contacted / m.total) * 100 : 0)}%`;
+}
+
+function draw(data) {
+  const rows = data.items;
+  $('#queueCount').textContent = data.total;
+  $('#shownCount').textContent = rows.length;
+  $('#totalCount').textContent = data.total;
+  const body = $('#queueBody');
+  body.innerHTML = rows.map((x) => `<tr data-id="${safe(x.id)}"><td><div class="shipment-id">${safe(x.awb)}</div><div class="brand-name">${safe(x.brand || '—')}</div></td><td><span class="reason-cell">${safe(prettyReason(x.reason))}</span></td><td><span class="lang-chip">${safe(langLabel(x.language))}</span></td><td><span class="status-chip ${safe(x.status)}">${safe(statusLabel(x.status))}</span></td><td><div class="last-message">${safe(x.last_text || 'Conversation opened')}</div></td><td><span class="open-arrow">›</span></td></tr>`).join('');
+  $('#emptyState').classList.toggle('hidden', rows.length > 0);
+  body.querySelectorAll('tr').forEach((row) => { row.onclick = () => openDrawer(row.dataset.id); });
+}
+
+function updatePager() { $('#pageLabel').textContent = `Page ${activePage} of ${totalPages}`; $('#prevPage').disabled = activePage <= 1; $('#nextPage').disabled = activePage >= totalPages; }
+
+async function openDrawer(id) { selectedId = id; $('#drawer').classList.remove('hidden'); await refreshDrawer(); }
+
+async function refreshDrawer() {
+  if (!selectedId) return;
+  const x = await api(`/api/conversations/${selectedId}`);
+  const c = x.conversation;
+  $('#drawerContent').innerHTML = `<div class="drawer-top"><div><div class="drawer-awb">${safe(c.awb)}</div><div class="drawer-title">${safe(c.brand || 'Delivery conversation')}</div></div><button id="drawerClose" aria-label="Close conversation">×</button></div><div class="drawer-body"><div class="drawer-meta">${safe(prettyReason(c.reason))} · ${safe(langLabel(c.language))} · <span class="status-chip ${safe(c.status)}">${safe(statusLabel(c.status))}</span></div><div class="chat-card"><div class="chat-head"><div class="chat-icon">✦</div><div><b>Customer conversation</b><small>WhatsApp-style web chat · ${safe(langLabel(c.language))}</small></div></div><div class="chat-messages">${x.messages.map((m) => `<div class="bubble ${safe(m.direction)}">${safe(m.text)}</div>`).join('')}</div><form class="chat-form" id="chatForm"><input id="chatInput" placeholder="Reply as the customer…" autocomplete="off" ${c.opted_out ? 'disabled' : ''}><button ${c.opted_out ? 'disabled' : ''}>Send</button></form><div class="action-row"><button class="outline-btn quick" data-text="Yes, tomorrow morning works">Tomorrow morning</button><button class="outline-btn quick" data-text="Please switch to prepaid">Switch to prepaid</button><button class="outline-btn quick" data-text="I need a person">Human takeover</button><a class="outline-btn" href="/chat/${safe(c.id)}" target="_blank" rel="noopener">↗ Open customer view</a></div></div><div class="action-row"><button class="outline-btn" id="takeoverBtn">↗ Take over conversation</button>${c.status === 'active' && !c.reminder_sent ? '<button class="outline-btn" id="reminderBtn">◷ Send one reminder</button>' : ''}</div><div class="timeline"><h4>Shipment timeline</h4>${x.timeline.length ? x.timeline.map((t) => `<div class="time-item"><i></i><div>${safe(t.detail)}<time>${new Date(t.created_at).toLocaleString()}</time></div></div>`).join('') : '<div class="time-item"><i></i><div>Conversation created<time>Just now</time></div></div>'}</div></div>`;
+
+  $('#drawerClose').onclick = closeDrawer;
+  $('#chatForm').onsubmit = async (event) => {
+    event.preventDefault();
+    const text = $('#chatInput').value.trim();
+    if (!text) return;
+    try { await api(`/api/conversations/${selectedId}/messages`, { method: 'POST', body: JSON.stringify({ text }) }); await refreshDrawer(); await load(); } catch (error) { showToast(error.message); }
+  };
+  document.querySelectorAll('.quick').forEach((button) => { button.onclick = async () => { try { await api(`/api/conversations/${selectedId}/messages`, { method: 'POST', body: JSON.stringify({ text: button.dataset.text }) }); await refreshDrawer(); await load(); } catch (error) { showToast(error.message); } }; });
+  $('#takeoverBtn').onclick = async () => { try { await api(`/api/conversations/${selectedId}/takeover`, { method: 'POST', body: JSON.stringify({ note: 'Ops desk took over from console' }) }); showToast('Conversation assigned to you'); await refreshDrawer(); await load(); } catch (error) { showToast(error.message); } };
+  const reminderButton = $('#reminderBtn');
+  if (reminderButton) reminderButton.onclick = async () => { try { const result = await api(`/api/conversations/${selectedId}/reminder`, { method: 'POST' }); showToast(result.sent ? 'Reminder sent; conversation moved to ops' : 'Reminder already sent or unavailable'); await refreshDrawer(); await load(); } catch (error) { showToast(error.message); } };
+}
+
+function closeDrawer() { $('#drawer').classList.add('hidden'); selectedId = null; }
+
+$('#drawerShade').onclick = closeDrawer;
+$('#closeModal').onclick = () => $('#modal').classList.add('hidden');
+$('#newChatBtn').onclick = () => { $('#modal').classList.remove('hidden'); $('#awbInput').focus(); };
+$('#startBtn').onclick = async () => {
+  const awb = $('#awbInput').value.trim();
+  const key = $('#keyInput').value.trim();
+  $('#modalError').textContent = '';
+  if (!awb || !key) { $('#modalError').textContent = 'Enter both the AWB and sandbox key.'; return; }
+  try { const result = await api('/api/eval/conversations', { method: 'POST', body: JSON.stringify({ awb, tms_api_key: key }) }); $('#modal').classList.add('hidden'); await load(); await openDrawer(result.conversation_id); showToast('Customer conversation opened'); } catch (error) { $('#modalError').textContent = error.message; }
+};
+$('#pollBtn').onclick = async () => {
+  try { const key = $('#keyInput').value.trim(); const result = await api('/api/poll', { method: 'POST', headers: key ? { Authorization: `Bearer ${key}` } : {}, body: '{}' }); showToast(result.status === 'started' ? 'TMS sync started · queue will update shortly' : result.status === 'running' ? 'TMS sync already running' : `Sync complete · ${result.created} new conversations`); load(); } catch (error) { showToast(error.message); }
+};
+document.querySelectorAll('.tab').forEach((button) => { button.onclick = () => { document.querySelectorAll('.tab').forEach((tab) => tab.classList.remove('selected')); button.classList.add('selected'); activeStatus = button.dataset.status; activePage = 1; load(); }; });
+let searchTimer;
+$('#searchInput').oninput = () => { clearTimeout(searchTimer); searchTimer = setTimeout(() => { activePage = 1; load(); }, 220); };
+$('#pageSize').onchange = () => { pageSize = Number($('#pageSize').value); activePage = 1; load(); };
+$('#prevPage').onclick = () => { if (activePage > 1) { activePage -= 1; load(); } };
+$('#nextPage').onclick = () => { if (activePage < totalPages) { activePage += 1; load(); } };
+$('#todayLabel').textContent = new Intl.DateTimeFormat('en-IN', { weekday: 'long', day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' }).format(new Date()).toUpperCase();
+load();
+setInterval(load, 12000);
