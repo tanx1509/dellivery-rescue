@@ -5,6 +5,7 @@ let toastTimer;
 let activePage = 1;
 let pageSize = 20;
 let totalPages = 1;
+let selectedBrand = '';
 
 const safe = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 function showToast(text) { const el = $('#toast'); el.textContent = text; el.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 2400); }
@@ -41,8 +42,9 @@ function brandInfo(name) {
 
 async function load() {
   try {
+    const brandQuery = selectedBrand ? `&brand=${encodeURIComponent(selectedBrand)}` : '';
     const [data, summary] = await Promise.all([
-      api(`/api/conversations?status=${activeStatus}&q=${encodeURIComponent($('#searchInput').value)}&page=${activePage}&per_page=${pageSize}`),
+      api(`/api/conversations?status=${activeStatus}&q=${encodeURIComponent($('#searchInput').value)}${brandQuery}&page=${activePage}&per_page=${pageSize}`),
       api('/api/metrics'),
     ]);
     activePage = data.page;
@@ -51,6 +53,12 @@ async function load() {
     metrics(summary);
     updatePager();
   } catch (error) { showToast(error.message); }
+}
+
+async function loadBrands() {
+  const data = await api('/api/brands');
+  $('#brandFilter').innerHTML = '<option value="">All companies</option>' + data.items.map((item) => `<option value="${safe(item.brand)}">${safe(item.brand)} · ${item.count}</option>`).join('');
+  $('#brandFilter').value = selectedBrand;
 }
 
 function metrics(m) {
@@ -121,8 +129,10 @@ document.querySelectorAll('.tab').forEach((button) => { button.onclick = () => {
 let searchTimer;
 $('#searchInput').oninput = () => { clearTimeout(searchTimer); searchTimer = setTimeout(() => { activePage = 1; load(); }, 220); };
 $('#pageSize').onchange = () => { pageSize = Number($('#pageSize').value); activePage = 1; load(); };
+$('#brandFilter').onchange = () => { selectedBrand = $('#brandFilter').value; activePage = 1; load(); };
 $('#prevPage').onclick = () => { if (activePage > 1) { activePage -= 1; load(); } };
 $('#nextPage').onclick = () => { if (activePage < totalPages) { activePage += 1; load(); } };
 $('#todayLabel').textContent = new Intl.DateTimeFormat('en-IN', { weekday: 'long', day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' }).format(new Date()).toUpperCase();
+loadBrands().catch((error) => showToast(error.message));
 load();
 setInterval(load, 12000);
