@@ -246,7 +246,9 @@ def write_lock(op_key: str) -> threading.Lock:
         return WRITE_LOCKS.setdefault(op_key, threading.Lock())
 def translated(lang: str, key: str, **kw):
     lang=lang if lang in TEXT else "en"
-    return TEXT[lang].get(key,TEXT["en"][key]).format(**kw)
+    local=TEXT[lang].get(key,TEXT["en"][key]).format(**kw)
+    english=TEXT["en"].get(key,TEXT["en"][key]).format(**kw)
+    return f"{local}\n{english}" if lang in {"hi","ta"} else local
 def normalized(s: str) -> str:
     return re.sub(r"[^a-z0-9\u0B80-\u0BFF\u0900-\u097F]+"," ",s.lower()).strip()
 def is_yes(s):
@@ -582,6 +584,7 @@ async def startup():
 
 class StartBody(BaseModel): awb: str; tms_api_key: str
 class MessageBody(BaseModel): text: str
+class OperatorActionBody(BaseModel): action: str
 class TakeoverBody(BaseModel): note: str = "Taken over by operations"
 
 @app.get("/")
@@ -656,6 +659,25 @@ def operator_message(cid: str, body: MessageBody):
     add_message(cid,"outbound",text)
     log_event(row["awb"],"operator.reply",text,cid)
     return {"ok":True,"text":text}
+
+@app.post("/api/conversations/{cid}/operator-actions")
+def operator_action(cid: str, body: OperatorActionBody):
+    row=conversation(cid)
+    if not row: raise HTTPException(404,"Conversation not found")
+    if row["status"] not in {"active","waiting","handoff"}: raise HTTPException(409,"This conversation is closed")
+    lang=row["language"] or "en"
+    if body.action == "prepaid":
+        set_state(cid,"confirm_prepaid",{},status="active",outcome="operator_requested_prepaid")
+        msg=translated(lang,"confirm_prepaid")
+    elif body.action == "reattempt_tomorrow":
+        day=datetime.now(IST).date()+timedelta(days=1)
+        if not valid_day(day): raise HTTPException(400,"Tomorrow is Sunday; choose another delivery day")
+        pending={"date":day.isoformat(),"slot":"morning","note":"Operator proposed tomorrow morning; customer confirmation required"}
+        set_state(cid,"confirm_slot",pending,status="active",outcome="operator_requested_reattempt")
+        msg=translated(lang,"confirm_slot",day=day.strftime("%A %d %b"),slot="morning")
+    else: raise HTTPException(400,"Unsupported operator action")
+    add_message(cid,"outbound",msg); log_event(row["awb"],"operator.action_requested",body.action,cid)
+    return {"ok":True,"status":"active","text":msg}
 
 @app.post("/api/conversations/{cid}/takeover")
 def takeover(cid: str, body: TakeoverBody):
