@@ -646,6 +646,17 @@ def get_conversation(cid: str):
 @app.post("/api/conversations/{cid}/messages")
 def send_message(cid: str, body: MessageBody): return {"messages":[{"text":x} for x in user_turn(cid,body.text)]}
 
+@app.post("/api/conversations/{cid}/operator-messages")
+def operator_message(cid: str, body: MessageBody):
+    row=conversation(cid)
+    if not row: raise HTTPException(404,"Conversation not found")
+    if row["status"] != "handoff": raise HTTPException(409,"Take over the conversation before replying as the operator")
+    text=body.text.strip()
+    if not text: raise HTTPException(400,"Message cannot be empty")
+    add_message(cid,"outbound",text)
+    log_event(row["awb"],"operator.reply",text,cid)
+    return {"ok":True,"text":text}
+
 @app.post("/api/conversations/{cid}/takeover")
 def takeover(cid: str, body: TakeoverBody):
     row=conversation(cid)
