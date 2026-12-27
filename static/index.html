@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Dellivery · Rescue Desk</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+<aside class="rail">
+  <div class="brandmark">d<span>·</span></div>
+  <button class="rail-button active" title="Rescue desk">▤</button>
+  <button class="rail-button" title="Analytics">◫</button>
+  <button class="rail-button" title="Settings">⚙</button>
+  <div class="rail-bottom"><div class="avatar tiny">RM</div></div>
+</aside>
+<main class="shell">
+  <header class="topbar">
+    <div class="crumb"><span class="crumb-logo">d</span><span>Dellivery</span><span class="slash">/</span><strong>Rescue desk</strong><span class="pilot">PILOT</span></div>
+    <div class="top-actions"><span class="live-dot"></span><span class="live-label">SYSTEM LIVE</span><button class="quiet-btn" id="pollBtn">↻ <span>Sync TMS</span></button><button class="avatar">RM</button></div>
+  </header>
+  <section class="intro">
+    <div><p class="eyebrow">LAST-MILE OPERATIONS <i></i> TODAY, <span id="todayLabel"></span></p><h1>Save the shipment.<br><em>Keep the promise.</em></h1><p class="subhead">A calmer way to recover deliveries, one conversation at a time.</p></div>
+    <div class="intro-right"><div class="coverage"><span class="coverage-ring">↗</span><div><b id="coverageValue">—</b><small>rescue rate</small></div></div><button id="newChatBtn" class="primary-btn">＋ Start a chat</button></div>
+  </section>
+  <section class="metric-row" id="metrics">
+    <article class="metric"><div class="metric-label">CUSTOMERS CONTACTED <span class="metric-glyph">↗</span></div><strong id="mContacted">—</strong><small>of <span id="mTotal">0</span> NDR shipments</small><div class="meter"><i id="contactMeter"></i></div></article>
+    <article class="metric"><div class="metric-label">SHIPMENTS RESCUED <span class="metric-glyph green">✦</span></div><strong id="mRescued">—</strong><small>confirmed · <span id="mCost">—</span>/rescue</small><div class="metric-underline"></div></article>
+    <article class="metric"><div class="metric-label">NEEDS A PERSON <span class="metric-glyph amber">◷</span></div><strong id="mHandoff">—</strong><small>waiting for the ops desk</small><div class="metric-underline amber-line"></div></article>
+    <article class="metric"><div class="metric-label">TIME TO RESOLVE <span class="metric-glyph">⌁</span></div><strong id="mTime">—</strong><small>average · this pilot</small><div class="metric-underline blue-line"></div></article>
+  </section>
+  <section class="workspace">
+    <div class="queue-panel">
+      <div class="section-head"><div><div class="title-line"><h2>Recovery queue</h2><span class="count-pill" id="queueCount">0</span></div><p>Every missed delivery deserves a second chance.</p></div><button class="dots">•••</button></div>
+      <div class="queue-controls"><div class="tabs"><button class="tab selected" data-status="all">All</button><button class="tab" data-status="active">In progress</button><button class="tab" data-status="handoff">Needs you</button><button class="tab" data-status="resolved">Resolved</button></div><label class="search"><span>⌕</span><input id="searchInput" placeholder="Search AWB or brand"></label></div>
+      <div class="table-wrap"><table><thead><tr><th>SHIPMENT</th><th>DELIVERY ISSUE</th><th>LANGUAGE</th><th>STATUS</th><th>LAST MESSAGE</th><th></th></tr></thead><tbody id="queueBody"></tbody></table><div class="empty" id="emptyState"><div class="empty-orbit">✦</div><b>No conversations yet</b><span>Sync the TMS or start with a shipment AWB.</span></div></div>
+      <div class="table-foot"><span>Showing <b id="shownCount">0</b> conversations</span><span class="foot-hint"><i></i> Auto-refreshing every 12 seconds</span></div>
+    </div>
+    <aside class="insight-panel">
+      <div class="insight-head"><div><span class="tiny-eyebrow">PILOT SIGNAL</span><h3>Every conversation<br>moves a parcel.</h3></div><span class="sparkle">✦</span></div>
+      <div class="signal-visual"><div class="signal-ring ring-one"></div><div class="signal-ring ring-two"></div><div class="signal-ring ring-three"></div><div class="signal-core">↗</div><div class="signal-label label-a">CUSTOMER <b>heard</b></div><div class="signal-label label-b">DELIVERY <b>moving</b></div><div class="signal-label label-c">TEAM <b>in control</b></div></div>
+      <div class="insight-copy"><b>Small moments, real impact.</b><p>Every clear answer gives a customer a path forward and your team a record they can trust.</p></div>
+      <div class="insight-divider"></div><div class="safety-note"><span>✧</span><p><b>Customer-first by design</b><br>One reminder. Clear consent. No promises we can’t keep.</p></div>
+    </aside>
+  </section>
+</main>
+<div id="modal" class="modal hidden"><div class="modal-card"><button class="modal-close" id="closeModal">×</button><div class="modal-tag">START A RESCUE CHAT</div><h2>Find the shipment.</h2><p>Enter an AWB from the TMS to open the customer conversation.</p><label>AWB NUMBER<input id="awbInput" placeholder="e.g. DLVSAMPLE100000" autocomplete="off"></label><label>TMS API KEY<input id="keyInput" type="password" placeholder="Paste your sandbox key"></label><button class="primary-btn full" id="startBtn">Open conversation <span>→</span></button><div id="modalError" class="form-error"></div></div></div>
+<div id="drawer" class="drawer hidden"><div class="drawer-shade" id="drawerShade"></div><div class="drawer-card"><div id="drawerContent"></div></div></div>
+<div id="toast" class="toast"></div>
+<script src="/static/app.js"></script>
+</body></html>
