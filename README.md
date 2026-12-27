@@ -31,9 +31,9 @@ To replay the supplied 300-case pack through the real `create_conversation → u
 SAMPLE_CONVERSATIONS_PATH=/path/to/sample_conversations.jsonl \
 DELLIVERY_DB=/tmp/dellivery-eval.sqlite3 \
 python -c 'import server, json; print(json.dumps(server.run_fixture_eval(), ensure_ascii=False, indent=2))'
-
-Brand policy can be read or updated with `GET /api/brands/{brand}/config` and `PUT /api/brands/{brand}/config`. The JSON fields are `tone` (`warm`, `concise`, or `formal`), `allowed_actions` (`reattempt`, `address_update`, `prepaid`, `rto`, `human`), and `languages` (`en`, `hi`, `ta`, `hinglish`). Brand language settings apply when a conversation is opened; operator reattempt/prepaid actions are checked against allowed actions.
 ```
+
+Brand policy can be read or updated in the Brand settings screen or with `GET /api/brands/{brand}/config` and `PUT /api/brands/{brand}/config`. The JSON fields are `tone` (`warm`, `concise`, or `formal`), `allowed_actions` (`reattempt`, `address_update`, `prepaid`, `rto`, `human`), and `languages` (`en`, `hi`, `ta`, `hinglish`). Supported languages apply when a conversation is opened; every TMS mutation and human takeover checks allowed actions. Tone is stored and exposed in settings but does not yet alter template wording.
 
 The replay reports action accuracy, structured-field accuracy, and write safety. It is a deterministic pilot-engine check, not proof of eventual parcel delivery.
 
@@ -72,3 +72,10 @@ Defaults are ₹0.35/message and ₹0.10/conversation. Override them with enviro
 The 2,000 NDR records contain customer PII and must not be placed in a public repository. The app only needs the TMS sandbox for normal operation. Keep SQLite on a persistent volume (`DELLIVERY_DB`), use a secret manager for `TMS_API_KEY`, and place the service behind HTTPS before real customer use. Set `ENABLE_EVAL_HOOKS=true` for the challenge deployment. With `TMS_API_KEY` configured, the optional authoritative poller runs every `POLL_INTERVAL_SECONDS` (300 by default); set `AUTO_POLL_ENABLED=false` to disable it. Run a single worker for this pilot because the limiter and evaluator-key association are process-local. For production, move those to a shared rate limiter/secret store, add authenticated operator accounts, and use a durable database. A Dockerfile is included for container deployment.
 
 `docs/discovery.md` records the pilot scope and metrics. The fixture endpoint reports action/language coverage when the local `upload/sample_conversations.jsonl` exists.
+
+## Feature status and AI usage
+
+- Source implemented: TMS polling and writebacks, deterministic multilingual chat, safety controls, operator console, brand-policy API/UI, and fixture replay.
+- Not live-verified: public deployment, uptime, and end-to-end evaluator access.
+- AI usage: Codex was used to inspect and edit the project. The runtime agent uses a deterministic state machine and templates; no hosted LLM is called and no AI API key is required. Customer content is not sent to an AI provider.
+- Test login: none; this pilot console has no authentication. Do not expose it publicly with real customer data until operator authentication is added.

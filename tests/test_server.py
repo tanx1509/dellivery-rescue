@@ -214,3 +214,18 @@ def test_real_fixture_replay(tmp_path, monkeypatch):
     assert result["action_accuracy"] == 1.0
     assert result["field_accuracy"] == 1.0
     assert result["write_safety"] == 1.0
+
+
+def test_brand_config_controls_language_and_action(monkeypatch):
+    fake=FakeTMS()
+    server.TMS_OVERRIDES["brand-policy-key"]=fake
+    with TestClient(server.app) as client:
+        saved=client.put("/api/brands/Test brand/config",json={"tone":"formal","allowed_actions":["human"],"languages":["en"]})
+        assert saved.status_code==200
+        ev=event(language="ta",awb="BRAND-POLICY"); ev["brand"]="Test brand"
+        cid,_=server.create_conversation(ev,api_key="brand-policy-key")
+        assert server.conversation(cid)["language"]=="en"
+        denied=client.post(f"/api/conversations/{cid}/operator-actions",json={"action":"prepaid"})
+        assert denied.status_code==403
+        allowed=client.post(f"/api/conversations/{cid}/takeover",json={})
+        assert allowed.status_code==200

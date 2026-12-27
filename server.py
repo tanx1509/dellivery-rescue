@@ -407,6 +407,8 @@ def finish_write(row,action,payload,key=None):
 
 def do_action(cid, action, payload=None):
     row=conversation(cid); payload=payload or {}; lang=row["language"]
+    config=get_brand_config(row["brand"] or "")
+    if action not in config["allowed_actions"]: raise HTTPException(403,"This action is not enabled for the brand")
     if action in {"reattempt","address_update"} or action in {"prepaid","rto"}:
         result=finish_write(row,action,payload,None)
         if result.get("__deduped"): return None
@@ -716,6 +718,7 @@ def operator_action(cid: str, body: OperatorActionBody):
 def takeover(cid: str, body: TakeoverBody):
     row=conversation(cid)
     if not row: raise HTTPException(404,"Conversation not found")
+    if "human" not in get_brand_config(row["brand"] or "")["allowed_actions"]: raise HTTPException(403,"Human takeover is not enabled for the brand")
     set_state(cid,"handoff",status="handoff",outcome="human_takeover"); log_event(row["awb"],"ops.takeover",body.note,cid)
     return {"ok":True,"status":"handoff"}
 

@@ -118,6 +118,11 @@ async function refreshDrawer() {
 function closeDrawer() { $('#drawer').classList.add('hidden'); selectedId = null; }
 
 $('#drawerShade').onclick = closeDrawer;
+$('#settingsBtn').onclick = async () => { $('#brandModal').classList.remove('hidden'); $('#brandConfigError').textContent=''; const data=await api('/api/brands'); $('#configBrand').innerHTML=data.items.map(b=>`<option value="${safe(b.brand)}">${safe(b.brand)}</option>`).join(''); if(data.items.length) await loadBrandConfig(); };
+$('#brandClose').onclick=()=>$('#brandModal').classList.add('hidden');
+$('#configBrand').onchange=loadBrandConfig;
+async function loadBrandConfig(){const brand=$('#configBrand').value;if(!brand)return;const c=await api(`/api/brands/${encodeURIComponent(brand)}/config`);$('#configTone').value=c.tone;for(const id of ['configLanguages','configActions']){const key=id==='configLanguages'?'languages':'allowed_actions';Array.from($(`#${id}`).options).forEach(o=>o.selected=c[key].includes(o.value));}}
+$('#saveBrandConfig').onclick=async()=>{try{const brand=$('#configBrand').value;if(!brand)throw Error('Sync TMS or load a company first.');const config={tone:$('#configTone').value,languages:Array.from($('#configLanguages').selectedOptions,o=>o.value),allowed_actions:Array.from($('#configActions').selectedOptions,o=>o.value)};await api(`/api/brands/${encodeURIComponent(brand)}/config`,{method:'PUT',body:JSON.stringify(config)});showToast('Brand policy saved');$('#brandModal').classList.add('hidden');}catch(e){$('#brandConfigError').textContent=e.message;}};
 $('#closeModal').onclick = () => $('#modal').classList.add('hidden');
 $('#newChatBtn').onclick = () => { $('#modal').classList.remove('hidden'); $('#awbInput').focus(); };
 $('#startBtn').onclick = async () => {
