@@ -15,6 +15,7 @@ function langLabel(s) { return ({ en: 'English', hi: 'हिन्दी', hingl
 const brandDirectory = {
   boat: { label: 'boAt', domain: 'boat-lifestyle.com', contact: 'https://support.boat-lifestyle.com/' },
   sugar: { label: 'SUGAR Cosmetics', domain: 'sugarcosmetics.com', contact: 'https://www.sugarcosmetics.com/pages/contact-us' },
+      'sugar cosmetics': { label: 'SUGAR Cosmetics', domain: 'sugarcosmetics.com', contact: 'https://www.sugarcosmetics.com/pages/contact-us' },
   'the souled store': { label: 'The Souled Store', domain: 'thesouledstore.com', contact: 'https://api.thesouledstore.com/contact-us' },
   mamaearth: { label: 'Mamaearth', domain: 'mamaearth.in', contact: 'https://mamaearth.in/policies/contact-information' },
   'lenskart lite': { label: 'Lenskart Lite', domain: 'lenskart.com', contact: 'https://www.lenskart.com/contact-us' },
