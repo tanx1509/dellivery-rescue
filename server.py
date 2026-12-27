@@ -486,7 +486,7 @@ def user_turn(cid, text: str, key_override: str | None=None):
         set_state(cid,"confirm_slot",p); msg=translated(lang,"confirm_slot",day=d.strftime("%A %d %b"),slot=slot); add_message(cid,"outbound",msg); return [msg]
     if any(w in low for w in ["address","wrong address","પતો","पता","முகவரி","landmark"]):
         set_state(cid,"address"); msg=translated(lang,"ask_address"); add_message(cid,"outbound",msg); return [msg]
-    if any(w in low for w in ["prepaid","pay online","online payment","cod nahi","பணம் முன்","ஆன்லைனில்","நகद नहीं","प्रीपेड","ऑनलाइन"]):
+    if any(w in low for w in ["prepaid","pay online","online payment","cod nahi","பணம் முன்","முன்பணம்","ஆன்லைனில்","நகद नहीं","प्रीपेड","ऑनलाइन"]):
         set_state(cid,"confirm_prepaid",{}); msg=translated(lang,"confirm_prepaid"); add_message(cid,"outbound",msg); return [msg]
     if any(w in low for w in ["not home","not available","tomorrow","later","delivery","deliver","घर पर","घर पे","காலை","डिलीवरी"]):
         msg=translated(lang,"ask_slot"); add_message(cid,"outbound",msg); return [msg]
