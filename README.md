@@ -73,6 +73,8 @@ The 2,000 NDR records contain customer PII and must not be placed in a public re
 
 `docs/discovery.md` records the pilot scope and metrics. The fixture endpoint reports action/language coverage when the local `upload/sample_conversations.jsonl` exists.
 
+See [ARCHITECTURE.md](ARCHITECTURE.md) for the system diagram, data model, and implementation trade-offs.
+
 ## Feature status and AI usage
 
 - Source implemented: TMS polling and writebacks, deterministic multilingual chat, safety controls, operator console, brand-policy API/UI, and fixture replay.
