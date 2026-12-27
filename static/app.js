@@ -78,7 +78,7 @@ function draw(data) {
   $('#shownCount').textContent = rows.length;
   $('#totalCount').textContent = data.total;
   const body = $('#queueBody');
-  body.innerHTML = rows.map((x) => `<tr data-id="${safe(x.id)}"><td><div class="shipment-id">${safe(x.awb)}</div><div class="brand-name">${safe(x.brand || '—')}</div></td><td><span class="reason-cell">${safe(prettyReason(x.reason))}</span></td><td><span class="lang-chip">${safe(langLabel(x.language))}</span></td><td><span class="status-chip ${safe(x.status)}">${safe(statusLabel(x.status))}</span></td><td><div class="last-message">${safe(x.last_text || 'Conversation opened')}</div></td><td><span class="open-arrow">›</span></td></tr>`).join('');
+  body.innerHTML = rows.map((x) => { const info=brandInfo(x.brand); return `<tr data-id="${safe(x.id)}"><td><div class="shipment-cell"><span class="queue-brand-logo"><img src="${info.logo}" alt="" onerror="this.remove()"><b>${safe(info.initials)}</b></span><span><span class="shipment-id">${safe(x.awb)}</span><span class="brand-name">${safe(x.brand || '—')}</span></span></div></td><td><span class="reason-cell">${safe(prettyReason(x.reason))}</span></td><td><span class="lang-chip">${safe(langLabel(x.language))}</span></td><td><span class="status-chip ${safe(x.status)}">${safe(statusLabel(x.status))}</span></td><td><div class="last-message">${safe(x.last_text || 'Conversation opened')}</div></td><td><span class="open-arrow">›</span></td></tr>`; }).join('');
   $('#emptyState').classList.toggle('hidden', rows.length > 0);
   body.querySelectorAll('tr').forEach((row) => { row.onclick = () => openDrawer(row.dataset.id); });
 }
